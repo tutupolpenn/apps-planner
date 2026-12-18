@@ -26,6 +26,12 @@ function createFakeStorage() {
 test('isMobileClient detects mobile UAs, standalone PWAs, iPadOS touch, and coarse viewports', () => {
   assert.equal(
     isMobileClient({
+      Capacitor: { isNativePlatform: () => true },
+    }),
+    true,
+  )
+  assert.equal(
+    isMobileClient({
       navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' },
     }),
     true,

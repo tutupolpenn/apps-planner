@@ -20,6 +20,8 @@ function getSafeWebStorage(storageName, env = globalThis) {
  */
 export function isMobileClient(env = globalThis) {
   try {
+    if (env?.Capacitor?.isNativePlatform?.() === true) return true
+
     const nav = env?.navigator
     const win = env?.window ?? env
 
