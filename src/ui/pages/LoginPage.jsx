@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Loader2, Lock, Mail, ShieldCheck, User, Wrench } from 'lucide-react'
 import { useAuth } from '../../app/authContext.js'
 import { isAdminUser } from '../../domain/entities/userProfile.js'
+import { APP_VERSION } from '../../lib/appVersion.js'
 import { isMobileClient } from '../../lib/sessionPersistence.js'
 
 function resolvePostLoginTarget(fromPath, userIsAdmin) {
@@ -191,6 +192,10 @@ export function LoginPage() {
           <Link to="/register" className="font-semibold text-blue-600 hover:underline">
             Daftar sekarang
           </Link>
+        </p>
+
+        <p className="mt-3 text-center font-mono text-[11px] text-slate-400">
+          MaintPlan v{APP_VERSION}
         </p>
       </div>
     </div>

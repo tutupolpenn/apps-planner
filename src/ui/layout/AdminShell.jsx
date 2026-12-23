@@ -9,6 +9,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { useAuth } from '../../app/authContext.js'
+import { APP_VERSION } from '../../lib/appVersion.js'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 
 const ADMIN_NAV_ITEMS = [
@@ -48,7 +49,7 @@ export function AdminShell() {
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              {mode === 'supabase' ? 'Supabase Live' : 'Mode Demo Lokal'}
+              {mode === 'supabase' ? 'Supabase Live' : 'Mode Demo Lokal'} • v{APP_VERSION}
             </p>
           </div>
         </div>
@@ -119,7 +120,7 @@ export function AdminShell() {
           <div>
             <p className="text-sm font-bold leading-tight text-slate-900">Admin Console</p>
             <p className="text-[11px] font-medium text-slate-500">
-              {mode === 'supabase' ? 'Supabase Live' : 'Demo Lokal'}
+              {mode === 'supabase' ? 'Supabase Live' : 'Demo Lokal'} • v{APP_VERSION}
             </p>
           </div>
         </div>

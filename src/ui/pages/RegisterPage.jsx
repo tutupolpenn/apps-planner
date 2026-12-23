@@ -57,6 +57,10 @@ export function RegisterPage() {
         setConfirmationMessage(
           `Pendaftaran berhasil. Silakan cek inbox ${email} untuk konfirmasi akun sebelum masuk.`,
         )
+      } else if (result.pendingApproval) {
+        setConfirmationMessage(
+          'Pendaftaran diterima dan berstatus Menunggu Persetujuan Admin. Anda dapat masuk setelah akun diaktifkan.',
+        )
       } else {
         navigate('/', { replace: true })
       }

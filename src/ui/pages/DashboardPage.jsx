@@ -16,6 +16,7 @@ import { useAuth } from '../../app/authContext.js'
 import { JOB_STATUS } from '../../domain/entities/job.js'
 import { filterDashboardJobs, searchGlobal } from '../../usecases/dashboard/loadDashboard.js'
 import { StatusBadge } from '../components/StatusBadge.jsx'
+import { ProgressWheel } from '../components/ProgressWheel.jsx'
 import { JobProgressForm } from '../components/JobProgressForm.jsx'
 import { Toast } from '../components/Toast.jsx'
 
@@ -25,24 +26,60 @@ const KPI_CARDS = [
     key: 'dikerjakan',
     label: 'Dikerjakan',
     icon: Wrench,
-    accent: 'border-blue-200 bg-blue-50/70 text-blue-800',
-    activeRing: 'ring-2 ring-blue-600 border-blue-600 bg-blue-50',
+    idleCard:
+      'border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-white hover:border-blue-300 hover:shadow-[0_8px_20px_rgba(37,99,235,0.10)]',
+    activeCard:
+      'border-blue-600 bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_10px_24px_rgba(29,78,216,0.30)] -translate-y-0.5',
+    iconIdle: 'bg-blue-600/12 text-blue-700',
+    iconActive: 'bg-white/20 text-white',
+    blob: 'bg-blue-500/10',
+    countIdle: 'text-slate-900',
+    labelIdle: 'text-slate-600',
+    badgeIdle: 'bg-blue-100/80 text-blue-700',
+    barTrack: 'bg-blue-100/90',
+    barFill: 'bg-blue-600',
+    dot: 'bg-blue-500',
+    pulseWhenPositive: true,
   },
   {
     status: JOB_STATUS.WAITING_PART,
     key: 'tungguPart',
     label: 'Tunggu Part',
     icon: Clock,
-    accent: 'border-amber-200 bg-amber-50/70 text-amber-800',
-    activeRing: 'ring-2 ring-amber-500 border-amber-500 bg-amber-50',
+    idleCard:
+      'border-amber-200/80 bg-gradient-to-br from-amber-50/90 via-white to-white hover:border-amber-300 hover:shadow-[0_8px_20px_rgba(217,119,6,0.12)]',
+    activeCard:
+      'border-amber-500 bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-[0_10px_24px_rgba(217,119,6,0.30)] -translate-y-0.5',
+    iconIdle: 'bg-amber-500/15 text-amber-700',
+    iconActive: 'bg-white/20 text-white',
+    blob: 'bg-amber-400/15',
+    countIdle: 'text-slate-900',
+    labelIdle: 'text-slate-600',
+    badgeIdle: 'bg-amber-100/90 text-amber-800',
+    barTrack: 'bg-amber-100/90',
+    barFill: 'bg-amber-500',
+    dot: 'bg-amber-500',
+    pulseWhenPositive: true,
   },
   {
     status: JOB_STATUS.DONE,
     key: 'selesai',
     label: 'Selesai',
     icon: CheckCircle2,
-    accent: 'border-emerald-200 bg-emerald-50/70 text-emerald-800',
-    activeRing: 'ring-2 ring-emerald-600 border-emerald-600 bg-emerald-50',
+    idleCard:
+      'border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 via-white to-white hover:border-emerald-300 hover:shadow-[0_8px_20px_rgba(5,150,105,0.10)]',
+    activeCard:
+      'border-emerald-600 bg-gradient-to-br from-emerald-600 to-emerald-700 text-white shadow-[0_10px_24px_rgba(5,150,105,0.28)] -translate-y-0.5',
+    iconIdle: 'bg-emerald-600/12 text-emerald-700',
+    iconActive: 'bg-white/20 text-white',
+    blob: 'bg-emerald-500/10',
+    countIdle: 'text-slate-900',
+    labelIdle: 'text-slate-600',
+    badgeIdle: 'bg-emerald-100/80 text-emerald-700',
+    barTrack: 'bg-emerald-100/90',
+    barFill: 'bg-emerald-600',
+    dot: 'bg-emerald-500',
+    pulseWhenPositive: false,
   },
 ]
 
@@ -160,6 +197,7 @@ export function DashboardPage() {
     bomItems: data.bomItems,
     query: deferredQuery,
   })
+  const totalKpiCount = data.kpis.dikerjakan + data.kpis.tungguPart + data.kpis.selesai
 
   return (
     <div className="space-y-5">
@@ -186,26 +224,86 @@ export function DashboardPage() {
           const Icon = card.icon
           const selected = statusFilter === card.status
           const count = data.kpis[card.key]
+          const sharePct = totalKpiCount > 0 ? Math.round((count / totalKpiCount) * 100) : 0
           return (
             <button
               key={card.status}
               type="button"
               onClick={() => setStatusFilter((prev) => (prev === card.status ? '' : card.status))}
               aria-pressed={selected}
-              className={`rounded-2xl border p-3 text-left transition-all md:p-4 ${selected ? card.activeRing : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
+              className={`group relative overflow-hidden rounded-2xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] md:rounded-3xl md:p-4 ${
+                selected ? card.activeCard : card.idleCard
+              }`}
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-semibold text-slate-600 md:text-sm">{card.label}</span>
-                <span
-                  className={`hidden h-7 w-7 items-center justify-center rounded-lg md:inline-flex ${card.accent}`}
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute -right-4 -top-4 h-16 w-16 rounded-full blur-md transition-opacity ${
+                  selected ? 'bg-white/15' : card.blob
+                }`}
+              />
+              <Icon
+                aria-hidden="true"
+                className={`pointer-events-none absolute -bottom-2 -right-2 h-14 w-14 md:h-16 md:w-16 ${
+                  selected ? 'text-white opacity-15' : 'text-slate-900 opacity-[0.06]'
+                }`}
+              />
+
+              <div className="relative z-10 flex h-full flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span
+                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 md:h-9 md:w-9 ${
+                      selected ? card.iconActive : card.iconIdle
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 md:h-4 md:w-4" />
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums md:px-2 md:text-[11px] ${
+                      selected ? 'bg-white/20 text-white' : card.badgeIdle
+                    }`}
+                  >
+                    {card.pulseWhenPositive && count > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 animate-pulse rounded-full ${
+                          selected ? 'bg-white' : card.dot
+                        }`}
+                      />
+                    ) : null}
+                    {sharePct}%
+                  </span>
+                </div>
+
+                <div>
+                  <p
+                    className={`font-mono text-2xl font-extrabold leading-none tracking-tight tabular-nums md:text-3xl ${
+                      selected ? 'text-white' : card.countIdle
+                    }`}
+                  >
+                    {count}
+                  </p>
+                  <p
+                    className={`mt-1.5 truncate text-[11px] font-bold tracking-tight md:text-sm ${
+                      selected ? 'text-white/90' : card.labelIdle
+                    }`}
+                  >
+                    {card.label}
+                  </p>
+                </div>
+
+                <div
+                  className={`h-1.5 w-full overflow-hidden rounded-full ${
+                    selected ? 'bg-white/25' : card.barTrack
+                  }`}
                 >
-                  <Icon className="h-4 w-4" />
-                </span>
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ease-out ${
+                      selected ? 'bg-white' : card.barFill
+                    }`}
+                    style={{ width: `${count > 0 ? Math.max(sharePct, 8) : 0}%` }}
+                  />
+                </div>
               </div>
-              <p className="mt-1.5 font-mono text-2xl font-bold text-slate-900 md:text-3xl">
-                {count}
-              </p>
             </button>
           )
         })}
@@ -352,11 +450,19 @@ export function DashboardPage() {
                     <StatusBadge value={job.status} />
                   </div>
 
-                  <div>
-                    <h3 className="text-sm font-bold leading-snug text-slate-900">{job.title}</h3>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {job.equipmentName} • {job.equipmentArea}
-                    </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold leading-snug text-slate-900">{job.title}</h3>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {job.equipmentName} • {job.equipmentArea}
+                      </p>
+                    </div>
+                    <ProgressWheel
+                      value={job.progress}
+                      status={job.status}
+                      size={64}
+                      label={`Progres ${job.title}`}
+                    />
                   </div>
 
                   {job.remarks ? (
@@ -366,21 +472,7 @@ export function DashboardPage() {
                   ) : null}
                 </div>
 
-                <div className="mt-4 space-y-2.5">
-                  <div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-500">Progres</span>
-                      <span className="font-mono font-bold text-slate-900">{job.progress}%</span>
-                    </div>
-                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className={`h-full rounded-full transition-all ${job.progress === 100 ? 'bg-emerald-600' : 'bg-blue-600'
-                          }`}
-                        style={{ width: `${job.progress}%` }}
-                      />
-                    </div>
-                  </div>
-
+                <div className="mt-4">
                   {job.archivedToHistory ? (
                     <div className="rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-semibold text-emerald-700">
                       Sudah diarsipkan ke Riwayat Perbaikan

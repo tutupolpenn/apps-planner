@@ -57,6 +57,43 @@ test('registerUser is blocked when Admin disables allowSelfRegister', async () =
   )
 })
 
+test('direct signUp while allowSelfRegister is disabled creates pending account until Admin approves', async () => {
+  const container = createAppContainer({ mode: 'memory' })
+  await container.useCases.updateAppSettings({ allowSelfRegister: false })
+
+  const res = await container.gateways.authGateway.signUp({
+    fullName: 'Pengguna Pending',
+    email: 'pending@maintplan.local',
+    password: 'secret123',
+  })
+
+  assert.equal(res.user, null)
+  assert.equal(res.pendingApproval, true)
+  assert.equal(await container.gateways.authGateway.getSession(), null)
+
+  await assert.rejects(
+    () => container.gateways.authGateway.signIn('pending@maintplan.local', 'secret123'),
+    /menunggu persetujuan Admin/,
+  )
+
+  const overview = await container.useCases.loadAdminOverview()
+  const pendingUser = overview.users.find((u) => u.email === 'pending@maintplan.local')
+  assert.ok(pendingUser)
+  assert.equal(pendingUser.isActive, false)
+  assert.equal(pendingUser.approvalStatus, 'pending')
+
+  const approved = await container.useCases.updateUserAccess({
+    userId: pendingUser.id,
+    actorUserId: 'demo-admin-1',
+    isActive: true,
+  })
+  assert.equal(approved.isActive, true)
+  assert.equal(approved.approvalStatus, 'approved')
+
+  const loggedIn = await container.gateways.authGateway.signIn('pending@maintplan.local', 'secret123')
+  assert.equal(loggedIn.email, 'pending@maintplan.local')
+})
+
 test('signIn authenticates admin/planner and blocks deactivated users', async () => {
   const container = createAppContainer({ mode: 'memory' })
 

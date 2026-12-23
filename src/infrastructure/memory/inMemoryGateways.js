@@ -13,6 +13,7 @@ function sanitizeUser(record) {
     name: record.fullName || record.email.split('@')[0],
     role: record.role || 'planner',
     isActive: record.isActive !== false,
+    approvalStatus: record.approvalStatus || 'approved',
     createdAt: record.createdAt || new Date().toISOString(),
   }
 }
@@ -97,6 +98,9 @@ export function createInMemoryGateways(options = {}) {
         throw new Error('Email atau password salah.')
       }
       if (found.isActive === false) {
+        if (found.approvalStatus === 'pending') {
+          throw new Error('Akun Anda sedang menunggu persetujuan Admin.')
+        }
         throw new Error('Akun Anda dinonaktifkan oleh Admin.')
       }
 
@@ -113,20 +117,26 @@ export function createInMemoryGateways(options = {}) {
         throw new Error('Email sudah terdaftar. Silakan masuk.')
       }
 
+      const allowSelfRegister = appSettings.allowSelfRegister !== false
       const created = userStore.save({
         email: cleanEmail,
         fullName: String(fullName || '').trim(),
         role: 'planner',
-        isActive: true,
+        isActive: allowSelfRegister,
+        approvalStatus: allowSelfRegister ? 'approved' : 'pending',
         password: String(password),
         createdAt: new Date().toISOString(),
       })
+
+      if (!allowSelfRegister) {
+        return { user: null, needsEmailConfirmation: false, pendingApproval: true }
+      }
 
       const clean = sanitizeUser(created)
       persistence.configure({ rememberMe: true })
       persistSession(clean)
       notifyAuth()
-      return { user: clean, needsEmailConfirmation: false }
+      return { user: clean, needsEmailConfirmation: false, pendingApproval: false }
     },
     async signOut() {
       persistSession(null)
@@ -152,7 +162,12 @@ export function createInMemoryGateways(options = {}) {
         ...existing,
         ...(patch.fullName !== undefined ? { fullName: patch.fullName } : {}),
         ...(patch.role !== undefined ? { role: patch.role } : {}),
-        ...(patch.isActive !== undefined ? { isActive: Boolean(patch.isActive) } : {}),
+        ...(patch.isActive !== undefined
+          ? {
+              isActive: Boolean(patch.isActive),
+              ...(patch.isActive ? { approvalStatus: 'approved' } : {}),
+            }
+          : {}),
       })
       const clean = sanitizeUser(updated)
       if (currentUser && currentUser.id === userId) {

@@ -12,12 +12,14 @@ create table if not exists public.profiles (
   full_name text not null default '',
   role text not null default 'planner' check (role in ('planner', 'admin')),
   is_active boolean not null default true,
+  approval_status text not null default 'approved' check (approval_status in ('approved', 'pending')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create index if not exists idx_profiles_role on public.profiles (role);
 create index if not exists idx_profiles_is_active on public.profiles (is_active);
+create index if not exists idx_profiles_approval_status on public.profiles (approval_status);
 
 -- 2. App Settings (Konfigurasi admin untuk pengembangan bertahap)
 create table if not exists public.app_settings (
@@ -69,14 +71,24 @@ grant execute on function private.is_active_user() to authenticated;
 
 -- Sinkronisasi otomatis saat user baru mendaftar via Supabase Auth
 -- Role selalu dipaksa 'planner' (tidak pernah membaca role dari user_metadata)
+-- Kebijakan allow_self_register ditegakkan di server: bila false, akun berstatus nonaktif ('pending')
 create or replace function private.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_allow_self_register boolean := true;
 begin
-  insert into public.profiles (id, email, full_name, role, is_active)
+  select coalesce((value #>> '{}')::boolean, true)
+  into v_allow_self_register
+  from public.app_settings
+  where key = 'allow_self_register';
+
+  v_allow_self_register := coalesce(v_allow_self_register, true);
+
+  insert into public.profiles (id, email, full_name, role, is_active, approval_status)
   values (
     new.id,
     coalesce(new.email, ''),
@@ -85,7 +97,8 @@ begin
       split_part(coalesce(new.email, ''), '@', 1)
     ),
     'planner',
-    true
+    v_allow_self_register,
+    case when v_allow_self_register then 'approved' else 'pending' end
   )
   on conflict (id) do nothing;
   return new;
@@ -102,7 +115,7 @@ execute function private.handle_new_user();
 
 drop function if exists public.handle_new_user();
 
--- Cegah privilege escalation & lindungi admin aktif terakhir
+-- Cegah privilege escalation (role, is_active, email, approval_status) & lindungi admin aktif terakhir
 create or replace function private.prevent_profile_role_escalation()
 returns trigger
 language plpgsql
@@ -113,8 +126,11 @@ declare
   v_remaining_admins int;
 begin
   if (select auth.uid()) is not null and not (select private.is_admin()) then
-    if new.role is distinct from old.role or new.is_active is distinct from old.is_active then
-      raise exception 'Hanya admin yang dapat mengubah role atau status aktif akun';
+    if new.role is distinct from old.role
+       or new.is_active is distinct from old.is_active
+       or new.email is distinct from old.email
+       or new.approval_status is distinct from old.approval_status then
+      raise exception 'Hanya admin yang dapat mengubah role, email, atau status aktif akun';
     end if;
   end if;
 
@@ -128,6 +144,10 @@ begin
     if v_remaining_admins = 0 then
       raise exception 'Tidak dapat menurunkan atau menonaktifkan admin aktif terakhir';
     end if;
+  end if;
+
+  if new.is_active = true then
+    new.approval_status = 'approved';
   end if;
 
   new.updated_at = now();
@@ -286,24 +306,58 @@ create policy "Equipments admin delete"
   on public.equipments for delete to authenticated
   using ((select private.is_admin()));
 
--- Jobs, BOM, Repair Histories: akses penuh untuk user aktif
+-- Jobs: akses penuh untuk user aktif
 drop policy if exists "Authenticated full access jobs" on public.jobs;
 create policy "Authenticated full access jobs"
   on public.jobs for all to authenticated
   using ((select private.is_active_user()))
   with check ((select private.is_active_user()));
 
+-- BOM Items: dibaca & ditambah user aktif, diubah/dihapus oleh admin
 drop policy if exists "Authenticated full access bom_items" on public.bom_items;
-create policy "Authenticated full access bom_items"
-  on public.bom_items for all to authenticated
-  using ((select private.is_active_user()))
+drop policy if exists "Bom items read active users" on public.bom_items;
+create policy "Bom items read active users"
+  on public.bom_items for select to authenticated
+  using ((select private.is_active_user()));
+
+drop policy if exists "Bom items insert active users" on public.bom_items;
+create policy "Bom items insert active users"
+  on public.bom_items for insert to authenticated
   with check ((select private.is_active_user()));
 
+drop policy if exists "Bom items admin update" on public.bom_items;
+create policy "Bom items admin update"
+  on public.bom_items for update to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
+
+drop policy if exists "Bom items admin delete" on public.bom_items;
+create policy "Bom items admin delete"
+  on public.bom_items for delete to authenticated
+  using ((select private.is_admin()));
+
+-- Repair Histories: dibaca & ditambah user aktif, diubah/dihapus oleh admin
 drop policy if exists "Authenticated full access repair_histories" on public.repair_histories;
-create policy "Authenticated full access repair_histories"
-  on public.repair_histories for all to authenticated
-  using ((select private.is_active_user()))
+drop policy if exists "Repair histories read active users" on public.repair_histories;
+create policy "Repair histories read active users"
+  on public.repair_histories for select to authenticated
+  using ((select private.is_active_user()));
+
+drop policy if exists "Repair histories insert active users" on public.repair_histories;
+create policy "Repair histories insert active users"
+  on public.repair_histories for insert to authenticated
   with check ((select private.is_active_user()));
+
+drop policy if exists "Repair histories admin update" on public.repair_histories;
+create policy "Repair histories admin update"
+  on public.repair_histories for update to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
+
+drop policy if exists "Repair histories admin delete" on public.repair_histories;
+create policy "Repair histories admin delete"
+  on public.repair_histories for delete to authenticated
+  using ((select private.is_admin()));
 
 -- Hak akses tabel via Data API (RLS tetap menjadi penyaring baris)
 grant usage on schema public to anon, authenticated;

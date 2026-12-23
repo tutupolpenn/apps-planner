@@ -58,6 +58,7 @@ function mapProfile(row) {
     name: fullName,
     role: row.role || 'planner',
     isActive: row.is_active !== false,
+    approvalStatus: row.approval_status || 'approved',
     createdAt: row.created_at,
   }
 }
@@ -88,7 +89,7 @@ async function fetchUserProfile(supabase, authUser) {
 
   const { data: profile, error } = await supabase
     .from('profiles')
-    .select('id, email, full_name, role, is_active, created_at')
+    .select('id, email, full_name, role, is_active, approval_status, created_at')
     .eq('id', authUser.id)
     .maybeSingle()
 
@@ -103,11 +104,15 @@ async function fetchUserProfile(supabase, authUser) {
       name: fallbackName,
       role: 'planner',
       isActive: true,
+      approvalStatus: 'approved',
     }
   }
 
   if (profile && profile.is_active === false) {
     await supabase.auth.signOut()
+    if (profile.approval_status === 'pending') {
+      throw new Error('Akun Anda sedang menunggu persetujuan Admin.')
+    }
     throw new Error('Akun Anda dinonaktifkan oleh Admin.')
   }
 
@@ -124,6 +129,7 @@ async function fetchUserProfile(supabase, authUser) {
     name: fallbackName,
     role: 'planner',
     isActive: true,
+    approvalStatus: 'approved',
   }
 }
 
@@ -173,10 +179,18 @@ export function createSupabaseGateways(supabase, gatewayOptions = {}) {
 
         if (!data.session?.user) {
           persistence.clear()
-          return { user: null, needsEmailConfirmation: true }
+          return { user: null, needsEmailConfirmation: true, pendingApproval: false }
         }
-        const user = await fetchUserProfile(supabase, data.session.user)
-        return { user, needsEmailConfirmation: false }
+        try {
+          const user = await fetchUserProfile(supabase, data.session.user)
+          return { user, needsEmailConfirmation: false, pendingApproval: false }
+        } catch (err) {
+          persistence.clear()
+          if (/menunggu persetujuan/i.test(String(err?.message || ''))) {
+            return { user: null, needsEmailConfirmation: false, pendingApproval: true }
+          }
+          throw err
+        }
       } catch (err) {
         persistence.clear()
         throw err
@@ -211,7 +225,7 @@ export function createSupabaseGateways(supabase, gatewayOptions = {}) {
       const data = unwrap(
         await supabase
           .from('profiles')
-          .select('id, email, full_name, role, is_active, created_at')
+          .select('id, email, full_name, role, is_active, approval_status, created_at')
           .order('created_at', { ascending: true }),
         'Gagal memuat daftar pengguna.',
       )
@@ -221,14 +235,19 @@ export function createSupabaseGateways(supabase, gatewayOptions = {}) {
       const payload = {}
       if (patch.fullName !== undefined) payload.full_name = patch.fullName
       if (patch.role !== undefined) payload.role = patch.role
-      if (patch.isActive !== undefined) payload.is_active = Boolean(patch.isActive)
+      if (patch.isActive !== undefined) {
+        payload.is_active = Boolean(patch.isActive)
+        if (payload.is_active) {
+          payload.approval_status = 'approved'
+        }
+      }
 
       const data = unwrap(
         await supabase
           .from('profiles')
           .update(payload)
           .eq('id', userId)
-          .select('id, email, full_name, role, is_active, created_at')
+          .select('id, email, full_name, role, is_active, approval_status, created_at')
           .single(),
         'Gagal memperbarui akses pengguna.',
       )

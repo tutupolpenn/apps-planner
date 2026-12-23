@@ -14,3 +14,37 @@
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+.progress-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  border: 3px solid var(--slider-color, #1d4ed8);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+  cursor: grab;
+  transition: transform 120ms ease, border-color 150ms ease;
+}
+
+.progress-slider:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.1);
+}
+
+.progress-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  border: 3px solid var(--slider-color, #1d4ed8);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+  cursor: grab;
+  transition: transform 120ms ease, border-color 150ms ease;
+}
+
+.progress-slider:active::-moz-range-thumb {
+  cursor: grabbing;
+  transform: scale(1.1);
+}

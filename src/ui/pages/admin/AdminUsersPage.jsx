@@ -98,6 +98,7 @@ const FILTERS = [
   { id: 'all', label: 'Semua' },
   { id: 'admin', label: 'Admin' },
   { id: 'planner', label: 'Planner' },
+  { id: 'pending', label: 'Menunggu Persetujuan' },
   { id: 'inactive', label: 'Nonaktif' },
 ]
 
@@ -208,10 +209,19 @@ export function AdminUsersPage() {
     showToast('Nama pengguna diperbarui.')
   }
 
+  const pendingCount = users.filter(
+    (u) => u.isActive === false && u.approvalStatus === 'pending',
+  ).length
+
   const visibleUsers = users.filter((u) => {
     if (filterMode === 'admin' && u.role !== USER_ROLES.ADMIN) return false
     if (filterMode === 'planner' && u.role !== USER_ROLES.PLANNER) return false
-    if (filterMode === 'inactive' && u.isActive !== false) return false
+    if (filterMode === 'pending' && !(u.isActive === false && u.approvalStatus === 'pending')) {
+      return false
+    }
+    if (filterMode === 'inactive' && !(u.isActive === false && u.approvalStatus !== 'pending')) {
+      return false
+    }
 
     const q = deferredQuery.trim().toLowerCase()
     if (!q) return true
@@ -256,7 +266,7 @@ export function AdminUsersPage() {
                   : 'border border-slate-200/80 bg-white text-slate-700 hover:bg-slate-100'
               }`}
             >
-              {f.label}
+              {f.id === 'pending' && pendingCount > 0 ? `${f.label} (${pendingCount})` : f.label}
             </button>
           ))}
         </div>
@@ -287,6 +297,7 @@ export function AdminUsersPage() {
             const isSelf = u.id === currentUser?.id
             const isBusy = busyUserId === u.id
             const isAccountAdmin = u.role === USER_ROLES.ADMIN
+            const isPending = u.isActive === false && u.approvalStatus === 'pending'
             return (
               <article
                 key={u.id}
@@ -317,7 +328,15 @@ export function AdminUsersPage() {
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     <StatusBadge value={isAccountAdmin ? 'Admin' : 'Planner'} />
-                    <StatusBadge value={u.isActive !== false ? 'Aktif' : 'Nonaktif'} />
+                    <StatusBadge
+                      value={
+                        u.isActive !== false
+                          ? 'Aktif'
+                          : isPending
+                            ? 'Menunggu Persetujuan'
+                            : 'Nonaktif'
+                      }
+                    />
                   </div>
                 </div>
 
@@ -358,7 +377,7 @@ export function AdminUsersPage() {
                     ) : (
                       <>
                         <UserCheck className="h-3.5 w-3.5" />
-                        <span>Aktifkan</span>
+                        <span>{isPending ? 'Setujui & Aktifkan' : 'Aktifkan'}</span>
                       </>
                     )}
                   </button>

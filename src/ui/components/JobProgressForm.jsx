@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Archive, Check, Loader2 } from 'lucide-react'
+import { Archive, Check, Loader2, Minus, Plus } from 'lucide-react'
 import { ResponsiveSheet } from '../layout/ResponsiveSheet.jsx'
+import { ProgressWheel } from './ProgressWheel.jsx'
 import { JOB_STATUS, PROGRESS_PRESETS, VALID_JOB_STATUSES } from '../../domain/entities/job.js'
 import { REPAIR_TYPES, VALID_REPAIR_TYPES } from '../../domain/entities/repairHistory.js'
 
@@ -29,7 +30,8 @@ function JobProgressFormBody({
   const [error, setError] = useState('')
 
   function handleProgressChange(nextValue) {
-    const num = Number(nextValue)
+    const raw = Number(nextValue)
+    const num = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 0
     setProgress(num)
     if (num === 100) {
       setStatus(JOB_STATUS.DONE)
@@ -37,6 +39,25 @@ function JobProgressFormBody({
       setStatus(JOB_STATUS.IN_PROGRESS)
     }
   }
+
+  const sliderTheme =
+    progress >= 100 || status === JOB_STATUS.DONE
+      ? {
+          color: '#059669',
+          track: '#d1fae5',
+          presetActive: 'border-emerald-700 bg-emerald-700 text-white',
+        }
+      : status === JOB_STATUS.WAITING_PART
+        ? {
+            color: '#d97706',
+            track: '#fef3c7',
+            presetActive: 'border-amber-600 bg-amber-600 text-white',
+          }
+        : {
+            color: '#1d4ed8',
+            track: '#dbeafe',
+            presetActive: 'border-blue-700 bg-blue-700 text-white',
+          }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -128,22 +149,71 @@ function JobProgressFormBody({
 
       <div>
         <div className="flex items-center justify-between">
-          <label htmlFor="job-progress-range" className="text-xs font-semibold text-slate-700">
-            Progres Pengerjaan
-          </label>
-          <span className="font-mono text-sm font-bold text-blue-700">{progress}%</span>
+          <span className="text-xs font-semibold text-slate-700">Progres Pengerjaan</span>
+          <span className="font-mono text-xs font-bold text-slate-500">{status}</span>
         </div>
 
-        <input
-          id="job-progress-range"
-          type="range"
-          min="0"
-          max="100"
-          step="5"
-          value={progress}
-          onChange={(event) => handleProgressChange(event.target.value)}
-          className="mt-2 h-2.5 w-full cursor-pointer accent-blue-700"
-        />
+        <div className="mt-2 flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-4">
+          <ProgressWheel
+            value={progress}
+            status={status}
+            interactive
+            size={172}
+            step={1}
+            onChange={handleProgressChange}
+            label="Progres"
+          />
+
+          <div className="mt-4 w-full space-y-1.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Kurangi 1%"
+                disabled={progress <= 0}
+                onClick={() => handleProgressChange(progress - 1)}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+
+              <input
+                id="job-progress-slider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={progress}
+                onChange={(event) => handleProgressChange(event.target.value)}
+                aria-label="Geser persentase progres"
+                className="progress-slider h-2.5 w-full cursor-pointer appearance-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30"
+                style={{
+                  '--slider-color': sliderTheme.color,
+                  background: `linear-gradient(to right, ${sliderTheme.color} 0%, ${sliderTheme.color} ${progress}%, ${sliderTheme.track} ${progress}%, ${sliderTheme.track} 100%)`,
+                }}
+              />
+
+              <button
+                type="button"
+                aria-label="Tambah 1%"
+                disabled={progress >= 100}
+                onClick={() => handleProgressChange(progress + 1)}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between px-11 font-mono text-[10px] font-semibold text-slate-400">
+              <span>0%</span>
+              <span>50%</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          <p className="mt-2 text-center text-[11px] font-medium text-slate-500">
+            Geser lingkaran atau slider (1%), atau pilih template cepat di bawah
+          </p>
+        </div>
 
         <div className="mt-2.5 grid grid-cols-5 gap-1.5">
           {PROGRESS_PRESETS.map((preset) => (
@@ -153,7 +223,7 @@ function JobProgressFormBody({
               onClick={() => handleProgressChange(preset)}
               className={`min-h-11 rounded-xl border text-xs font-bold transition-colors ${
                 progress === preset
-                  ? 'border-blue-700 bg-blue-700 text-white'
+                  ? sliderTheme.presetActive
                   : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
               }`}
             >

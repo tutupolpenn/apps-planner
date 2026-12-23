@@ -139,19 +139,21 @@ export function AdminSettingsPage() {
           <li className="flex items-start gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5">
             <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
             <span>
-              Setiap pengguna baru yang mendaftar melalui <code className="font-mono">/register</code>{' '}
-              selalu diberi role <strong className="text-slate-900">Planner</strong> oleh trigger
-              database.
+              Kebijakan <code className="font-mono">allow_self_register</code> ditegakkan langsung
+              di trigger database. Jika dimatikan, pendaftar baru otomatis diberi role{' '}
+              <strong className="text-slate-900">Planner</strong> dengan status{' '}
+              <strong className="text-slate-900">Menunggu Persetujuan</strong> dan tidak bisa
+              mengakses data sampai diaktifkan Admin.
             </span>
           </li>
           <li className="flex items-start gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5">
             <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
             <span>
               <strong className="text-slate-900">Planner</strong> dan{' '}
-              <strong className="text-slate-900">Admin</strong> aktif dapat menambah equipment baru,
-              sedangkan hanya akun berstatus <strong className="text-slate-900">Admin</strong> aktif
-              yang diizinkan mengubah role akun lain, mengubah pengaturan, atau mengedit/menghapus
-              master equipment.
+              <strong className="text-slate-900">Admin</strong> aktif dapat menambah equipment,
+              BOM, serta riwayat perbaikan. Hanya <strong className="text-slate-900">Admin</strong>{' '}
+              aktif yang diizinkan mengedit/menghapus master equipment, BOM, riwayat perbaikan,
+              role/email akun, dan pengaturan sistem.
             </span>
           </li>
         </ul>

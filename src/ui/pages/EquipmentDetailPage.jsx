@@ -17,6 +17,7 @@ import { appContainer } from '../../app/container.js'
 import { useAuth } from '../../app/authContext.js'
 import { filterBomItems } from '../../usecases/bom/searchBom.js'
 import { StatusBadge } from '../components/StatusBadge.jsx'
+import { ProgressWheel } from '../components/ProgressWheel.jsx'
 import { JobProgressForm } from '../components/JobProgressForm.jsx'
 import { BomFormModal } from '../components/BomFormModal.jsx'
 import { RepairHistoryFormModal } from '../components/RepairHistoryFormModal.jsx'
@@ -276,10 +277,20 @@ function EquipmentDetailView({ tagNumber }) {
                   key={job.id}
                   className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-bold text-slate-900">{job.title}</h3>
-                      <StatusBadge value={job.status} />
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-1.5">
+                        <h3 className="text-sm font-bold leading-snug text-slate-900">
+                          {job.title}
+                        </h3>
+                        <StatusBadge value={job.status} />
+                      </div>
+                      <ProgressWheel
+                        value={job.progress}
+                        status={job.status}
+                        size={64}
+                        label={`Progres ${job.title}`}
+                      />
                     </div>
                     {job.remarks ? (
                       <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
@@ -288,40 +299,24 @@ function EquipmentDetailView({ tagNumber }) {
                     ) : null}
                   </div>
 
-                  <div className="mt-4 space-y-2.5">
-                    <div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-500">Progres</span>
-                        <span className="font-mono font-bold text-slate-900">{job.progress}%</span>
-                      </div>
-                      <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className={`h-full rounded-full ${job.progress === 100 ? 'bg-emerald-600' : 'bg-blue-600'
-                            }`}
-                          style={{ width: `${job.progress}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2">
+                  <div className="mt-4 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingJob(job)}
+                      className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    >
+                      Update Progres
+                    </button>
+                    {job.progress === 100 ? (
                       <button
                         type="button"
-                        onClick={() => setEditingJob(job)}
-                        className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                        onClick={() => handleQuickArchive(job)}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800"
                       >
-                        Update Progres
+                        <Archive className="h-4 w-4" />
+                        <span>Ke Riwayat</span>
                       </button>
-                      {job.progress === 100 ? (
-                        <button
-                          type="button"
-                          onClick={() => handleQuickArchive(job)}
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800"
-                        >
-                          <Archive className="h-4 w-4" />
-                          <span>Ke Riwayat</span>
-                        </button>
-                      ) : null}
-                    </div>
+                    ) : null}
                   </div>
                 </article>
               ))}
